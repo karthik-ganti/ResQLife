@@ -1,0 +1,20 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import when, status %}
+{% block title %}AI calls{% endblock %}
+{% block body %}
+<h1>AI reminder calls</h1>
+<div class="cards" style="margin-bottom: 16px">
+  <div class="card"><div class="n">{{ calls | length }}</div><div class="l">Calls (latest 100)</div></div>
+  <div class="card"><div class="n">{{ answered }}</div><div class="l">Answered</div></div>
+  <div class="card"><div class="n">{{ confirmed }}</div><div class="l">Confirmed attendance</div></div>
+  <div class="card"><div class="n">{{ ((answered / calls | length) * 100) | round | int if calls else 0 }}%</div><div class="l">Answer rate</div></div>
+</div>
+<table>
+  <tr><th>Rang</th><th>Patient</th><th>Appointment</th><th>Attempt</th><th>Outcome</th><th>Response</th><th>What they said</th></tr>
+  {% for c in calls %}
+  <tr><td>{{ when(c.rang_at) }}</td><td>{{ c.user.full_name if c.user else '–' }}</td>
+      <td>{{ c.appointment.title if c.appointment else '–' }}<br><span class="muted">{{ when(c.appointment.scheduled_at if c.appointment else none) }}</span></td>
+      <td>{{ c.attempt }}</td><td>{{ status(c.outcome) }}</td><td>{{ status(c.response) }}</td><td>{{ c.speech_text or '–' }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No calls yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

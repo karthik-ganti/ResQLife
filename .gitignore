@@ -1,0 +1,14 @@
+# Secrets
+backend/.env
+mobile/env.json
+
+# Python
+backend/.venv/
+__pycache__/
+.pytest_cache/
+
+# Build helpers
+tools/_plan.html
+
+# Another batch's Review-1 deck, used only as a slide-order template
+CSE-D BATCH-13 REVIEW-1.pptx

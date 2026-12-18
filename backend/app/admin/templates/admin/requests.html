@@ -1,0 +1,28 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import when, status, person, maplink %}
+{% block title %}Requests{% endblock %}
+{% block body %}
+<h1>Ambulance requests</h1>
+<table>
+  <tr><th>When</th><th>Patient</th><th>Pickup</th><th>Ambulance</th><th>Status</th><th>Updated</th></tr>
+  {% for r in rides %}
+  <tr>
+    <td>{{ when(r.created_at) }}</td><td>{{ person(r.requester) }}</td>
+    <td>{{ r.pickup_address or '' }} {{ maplink(r.lat, r.lng) }}{% if r.notes %}<br><span class="muted">{{ r.notes }}</span>{% endif %}</td>
+    <td>{{ r.ambulance.vehicle_number if r.ambulance else '–' }}</td><td>{{ status(r.status) }}</td><td>{{ when(r.updated_at) }}</td>
+  </tr>
+  {% else %}<tr><td colspan="6" class="muted">No ambulance requests yet.</td></tr>{% endfor %}
+</table>
+
+<h1 style="margin-top: 32px">Blood requests</h1>
+<table>
+  <tr><th>When</th><th>Patient</th><th>Group</th><th>Units</th><th>Hospital</th><th>Needed by</th><th>Requested by</th><th>Urgency</th><th>Status</th></tr>
+  {% for b in blood %}
+  <tr>
+    <td>{{ when(b.created_at) }}</td><td>{{ b.patient_name }}</td><td><b>{{ b.blood_group }}</b></td><td>{{ b.units }}</td>
+    <td>{{ b.hospital_name or '–' }}</td><td>{{ when(b.needed_by) }}</td><td>{{ person(b.requester) }}</td>
+    <td>{{ status(b.urgency) }}</td><td>{{ status(b.status) }}</td>
+  </tr>
+  {% else %}<tr><td colspan="9" class="muted">No blood requests yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

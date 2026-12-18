@@ -1,0 +1,13 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import when %}
+{% block title %}Audit log{% endblock %}
+{% block body %}
+<h1>Audit log</h1>
+<table>
+  <tr><th>When</th><th>Admin</th><th>Action</th><th>Record</th><th>Details</th></tr>
+  {% for a in entries %}
+  <tr><td>{{ when(a.created_at) }}</td><td>{{ a.actor.full_name if a.actor else '–' }}</td><td>{{ a.action | replace('_', ' ') }}</td>
+      <td class="muted">{{ a.entity }} {{ a.entity_id }}</td><td class="muted">{{ a.details | tojson if a.details else '' }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No admin actions yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

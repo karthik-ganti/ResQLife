@@ -1,0 +1,20 @@
+{% macro when(ts) -%}
+  {%- if ts %}<span title="{{ ts }}">{{ ts | fmt_time }}</span>{% else %}–{% endif -%}
+{%- endmacro %}
+
+{% macro status(s) -%}
+  {%- set colour = {'active': 'red', 'requested': 'red', 'open': 'amber', 'critical': 'red', 'urgent': 'amber',
+                    'accepted': 'blue', 'en_route': 'blue', 'arrived': 'blue', 'available': 'green',
+                    'busy': 'amber', 'resolved': 'green', 'completed': 'green', 'fulfilled': 'green',
+                    'answered': 'green', 'confirm': 'green', 'missed': 'red', 'declined': 'amber',
+                    'callback': 'amber'}.get(s, '') -%}
+  <span class="pill {{ colour }}">{{ (s or '–') | replace('_', ' ') }}</span>
+{%- endmacro %}
+
+{% macro person(p) -%}
+  {%- if p %}{{ p.full_name or 'No name' }}{% if p.phone %}<br><span class="muted">{{ p.phone }}</span>{% endif %}{% else %}–{% endif -%}
+{%- endmacro %}
+
+{% macro maplink(lat, lng) -%}
+  {%- if lat is not none and lng is not none %}<a href="https://www.openstreetmap.org/?mlat={{ lat }}&mlon={{ lng }}#map=16/{{ lat }}/{{ lng }}" target="_blank" rel="noopener">map</a>{% else %}–{% endif -%}
+{%- endmacro %}

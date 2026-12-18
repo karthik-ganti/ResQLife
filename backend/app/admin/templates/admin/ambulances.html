@@ -1,0 +1,30 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import when, status, person, maplink %}
+{% block title %}Ambulances{% endblock %}
+{% block body %}
+<h1>Ambulances</h1>
+<p class="muted">Check the vehicle registration and the driver's documents before verifying. Unverified ambulances never receive requests.</p>
+<table>
+  <tr><th>Vehicle</th><th>Type</th><th>Driver</th><th>Status</th><th>Last location</th><th>Verified</th></tr>
+  {% for a in ambulances %}
+  <tr>
+    <td><b>{{ a.vehicle_number }}</b><br><span class="muted">registered {{ when(a.created_at) }}</span></td>
+    <td>{{ a.ambulance_type }}</td>
+    <td>{{ person(a.driver) }}</td>
+    <td>{{ status(a.status) }}</td>
+    <td>{{ maplink(a.lat, a.lng) }}<br><span class="muted">{{ when(a.location_updated_at) }}</span></td>
+    <td>
+      <form method="post" action="{{ url_for('admin.verify_ambulance', ambulance_id=a.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        {% if a.verified %}
+          <span class="pill green">verified</span>
+          <input type="hidden" name="verified" value="0"><button class="btn light">Remove</button>
+        {% else %}
+          <input type="hidden" name="verified" value="1"><button class="btn">Verify</button>
+        {% endif %}
+      </form>
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="6" class="muted">No ambulances registered yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

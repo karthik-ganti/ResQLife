@@ -1,0 +1,46 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import when, status, person, maplink %}
+{% block title %}Overview{% endblock %}
+{% block body %}
+<h1>Overview</h1>
+<div class="cards">
+  <div class="card {{ 'alert' if stats.sos_active }}"><div class="n">{{ stats.sos_active }}</div><div class="l">Active SOS alerts</div></div>
+  <div class="card {{ 'alert' if stats.ambulance_active }}"><div class="n">{{ stats.ambulance_active }}</div><div class="l">Ambulance requests in progress</div></div>
+  <div class="card"><div class="n">{{ stats.blood_open }}</div><div class="l">Open blood requests</div></div>
+  <div class="card"><div class="n">{{ stats.ambulances_available }}</div><div class="l">Ambulances available</div></div>
+  <div class="card {{ 'alert' if stats.ambulances_unverified }}"><div class="n">{{ stats.ambulances_unverified }}</div><div class="l">Ambulances waiting for verification</div></div>
+  <div class="card"><div class="n">{{ stats.donors_available }}</div><div class="l">Donors available</div></div>
+  <div class="card"><div class="n">{{ stats.users }}</div><div class="l">Users ({{ stats.drivers }} drivers)</div></div>
+  <div class="card"><div class="n">{{ stats.sos_week }}</div><div class="l">SOS alerts, last 7 days</div></div>
+  <div class="card"><div class="n">{{ stats.calls_week }}</div><div class="l">AI reminder calls, last 7 days</div></div>
+</div>
+
+<div class="grid2">
+  <div>
+    <h2>Latest SOS alerts</h2>
+    <table>
+      <tr><th>When</th><th>Who</th><th>Status</th><th></th></tr>
+      {% for e in sos %}
+      <tr><td>{{ when(e.created_at) }}</td><td>{{ person(e.user) }}</td><td>{{ status(e.status) }}</td><td>{{ maplink(e.lat, e.lng) }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">No SOS alerts yet.</td></tr>{% endfor %}
+    </table>
+  </div>
+  <div>
+    <h2>Latest ambulance requests</h2>
+    <table>
+      <tr><th>When</th><th>Patient</th><th>Ambulance</th><th>Status</th></tr>
+      {% for r in rides %}
+      <tr><td>{{ when(r.created_at) }}</td><td>{{ person(r.requester) }}</td><td>{{ r.ambulance.vehicle_number if r.ambulance else '–' }}</td><td>{{ status(r.status) }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">No requests yet.</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+
+<h2>Latest blood requests</h2>
+<table>
+  <tr><th>When</th><th>Patient</th><th>Group</th><th>Units</th><th>Hospital</th><th>Urgency</th><th>Status</th></tr>
+  {% for b in blood %}
+  <tr><td>{{ when(b.created_at) }}</td><td>{{ b.patient_name }}</td><td><b>{{ b.blood_group }}</b></td><td>{{ b.units }}</td><td>{{ b.hospital_name or '–' }}</td><td>{{ status(b.urgency) }}</td><td>{{ status(b.status) }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No blood requests yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}

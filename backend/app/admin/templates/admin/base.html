@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Admin{% endblock %} · ResQLife</title>
+  <style>
+    :root { --red: #c62828; --ink: #1f2328; --muted: #656d76; --line: #e3e6ea; --bg: #f6f7f9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+    header { background: var(--red); color: #fff; display: flex; align-items: center; gap: 24px; padding: 0 24px; height: 56px; }
+    header .brand { font-weight: 700; font-size: 18px; }
+    header nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+    header nav a { color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; opacity: .9; }
+    header nav a.on, header nav a:hover { background: rgba(255,255,255,.18); opacity: 1; }
+    header form button { background: transparent; border: 1px solid rgba(255,255,255,.6); color: #fff; padding: 5px 12px; border-radius: 6px; cursor: pointer; }
+    main { max-width: 1200px; margin: 24px auto; padding: 0 24px; }
+    h1 { font-size: 22px; margin: 0 0 16px; }
+    h2 { font-size: 17px; margin: 24px 0 8px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+    .card .n { font-size: 28px; font-weight: 700; }
+    .card .l { color: var(--muted); font-size: 13px; }
+    .card.alert .n { color: var(--red); }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { background: #fafbfc; font-size: 13px; color: var(--muted); font-weight: 600; }
+    tr:last-child td { border-bottom: 0; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; background: #eef0f3; }
+    .pill.red { background: #fde8e8; color: #a51d1d; } .pill.green { background: #e6f4ea; color: #1e6b34; }
+    .pill.amber { background: #fff4d6; color: #7a5300; } .pill.blue { background: #e7f0fd; color: #1d4e9e; }
+    .flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; }
+    .flash.ok { background: #e6f4ea; } .flash.error { background: #fde8e8; }
+    input, select, button { font: inherit; }
+    input[type=text], input[type=email], input[type=password], input[type=search], select { padding: 7px 10px; border: 1px solid #cfd4da; border-radius: 6px; }
+    .btn { background: var(--red); color: #fff; border: 0; padding: 7px 14px; border-radius: 6px; cursor: pointer; }
+    .btn.light { background: #fff; color: var(--ink); border: 1px solid #cfd4da; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+    a { color: #1d4e9e; }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+{% if g.admin %}
+<header>
+  <div class="brand">ResQLife Admin</div>
+  <nav>
+    {% set here = request.endpoint %}
+    <a href="{{ url_for('admin.dashboard') }}" class="{{ 'on' if here == 'admin.dashboard' }}">Overview</a>
+    <a href="{{ url_for('admin.live_map') }}" class="{{ 'on' if here == 'admin.live_map' }}">Live map</a>
+    <a href="{{ url_for('admin.requests_page') }}" class="{{ 'on' if here == 'admin.requests_page' }}">Requests</a>
+    <a href="{{ url_for('admin.sos') }}" class="{{ 'on' if here == 'admin.sos' }}">SOS log</a>
+    <a href="{{ url_for('admin.ambulances') }}" class="{{ 'on' if here == 'admin.ambulances' }}">Ambulances</a>
+    <a href="{{ url_for('admin.users') }}" class="{{ 'on' if here == 'admin.users' }}">Users</a>
+    <a href="{{ url_for('admin.calls') }}" class="{{ 'on' if here == 'admin.calls' }}">AI calls</a>
+    <a href="{{ url_for('admin.audit') }}" class="{{ 'on' if here == 'admin.audit' }}">Audit log</a>
+  </nav>
+  <form method="post" action="{{ url_for('admin.logout') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button title="{{ g.admin.full_name }}">Sign out</button>
+  </form>
+</header>
+{% endif %}
+<main>
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+  {% block body %}{% endblock %}
+</main>
+</body>
+</html>

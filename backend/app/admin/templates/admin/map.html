@@ -1,0 +1,36 @@
+{% extends "admin/base.html" %}
+{% block title %}Live map{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<meta http-equiv="refresh" content="60">
+<style>#map { height: 70vh; border-radius: 10px; border: 1px solid var(--line); } .legend span { margin-right: 14px; }</style>
+{% endblock %}
+{% block body %}
+<h1>Live map</h1>
+<p class="legend muted">
+  <span>🚑 ambulance on duty</span><span>🆘 active SOS</span><span>📍 ambulance pickup</span><span>🩸 open blood request</span>
+  · refreshes every minute
+</p>
+<div id="map"></div>
+<script>
+  const points = {{ points | tojson }};
+  const map = L.map('map').setView([16.98, 82.25], 11);  // Kakinada / Surampalem area
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+  const icon = (emoji) => L.divIcon({ html: `<div style="font-size:24px">${emoji}</div>`, className: '', iconSize: [28, 28] });
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const bounds = [];
+  const add = (lat, lng, emoji, text) => {
+    if (lat == null || lng == null) return;
+    L.marker([lat, lng], { icon: icon(emoji) }).addTo(map).bindPopup(text);
+    bounds.push([lat, lng]);
+  };
+  points.ambulances.forEach(a => add(a.lat, a.lng, '🚑', `<b>${esc(a.vehicle_number)}</b><br>${esc(a.status)}`));
+  points.sos.forEach(s => add(s.lat, s.lng, '🆘', `SOS at ${esc(new Date(s.created_at).toLocaleString())}`));
+  points.requests.forEach(r => add(r.lat, r.lng, '📍', `Pickup: ${esc(r.pickup_address || 'location')}<br>${esc(r.status)}`));
+  points.blood.forEach(b => add(b.lat, b.lng, '🩸', `<b>${esc(b.blood_group)}</b> × ${esc(b.units)}<br>${esc(b.hospital_name || '')}`));
+  if (bounds.length) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+</script>
+{% endblock %}

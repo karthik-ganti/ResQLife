@@ -1,0 +1,14 @@
+{% extends "admin/base.html" %}
+{% from "admin/_macros.html" import when, status, person, maplink %}
+{% block title %}SOS log{% endblock %}
+{% block body %}
+<h1>SOS log</h1>
+<p class="muted">SOS messages go from the user's own phone to their emergency contacts by SMS. This log records each alert for follow-up.</p>
+<table>
+  <tr><th>When</th><th>Who</th><th>Location</th><th>Message</th><th>Status</th><th>Resolved</th></tr>
+  {% for e in events %}
+  <tr><td>{{ when(e.created_at) }}</td><td>{{ person(e.user) }}</td><td>{{ maplink(e.lat, e.lng) }}</td>
+      <td>{{ e.message or '–' }}</td><td>{{ status(e.status) }}</td><td>{{ when(e.resolved_at) }}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No SOS alerts yet.</td></tr>{% endfor %}
+</table>
+{% endblock %}
