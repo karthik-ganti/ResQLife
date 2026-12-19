@@ -61,6 +61,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -72,6 +73,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/logo/logo.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
@@ -103,3 +107,18 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# App icon from assets/logo. After changing the logo run: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  image_path: assets/logo/logo.png
+  android: true
+  ios: false
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: assets/logo/icon_foreground.png
+  adaptive_icon_foreground_inset: 0
+  min_sdk_android: 24
+  web:
+    generate: true
+    image_path: assets/logo/logo.png
+    background_color: "#FFFFFF"
+    theme_color: "#0ABAC7"

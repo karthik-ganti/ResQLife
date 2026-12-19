@@ -15,7 +15,7 @@ from flask import (Blueprint, abort, current_app, flash, g, redirect, render_tem
 
 from .store import ROLES, SupabaseAdminStore
 
-admin = Blueprint("admin", __name__, url_prefix="/admin", template_folder="templates")
+admin = Blueprint("admin", __name__, url_prefix="/admin", template_folder="templates", static_folder="static")
 
 
 def store():

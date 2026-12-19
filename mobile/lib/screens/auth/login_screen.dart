@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../theme.dart';
 
 /// Email + password sign-in and sign-up. (Phone OTP would need a paid SMS provider.)
 class LoginScreen extends StatefulWidget {
@@ -73,7 +72,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(Icons.health_and_safety, size: 72, color: resqRed),
+                    Image.asset('assets/logo/logo.png', height: 96, semanticLabel: 'ResQLife logo'),
                     const SizedBox(height: 8),
                     Text('ResQLife',
                         textAlign: TextAlign.center,

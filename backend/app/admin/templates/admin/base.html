@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Admin{% endblock %} · ResQLife</title>
+  <link rel="icon" type="image/png" href="{{ url_for('admin.static', filename='favicon.png') }}">
   <style>
     :root { --red: #c62828; --ink: #1f2328; --muted: #656d76; --line: #e3e6ea; --bg: #f6f7f9; }
     * { box-sizing: border-box; }
     body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
     header { background: var(--red); color: #fff; display: flex; align-items: center; gap: 24px; padding: 0 24px; height: 56px; }
-    header .brand { font-weight: 700; font-size: 18px; }
+    header .brand { font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 10px; }
+    header .brand img { width: 34px; height: 34px; }
     header nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
     header nav a { color: #fff; text-decoration: none; padding: 6px 10px; border-radius: 6px; opacity: .9; }
     header nav a.on, header nav a:hover { background: rgba(255,255,255,.18); opacity: 1; }
@@ -46,7 +48,7 @@
 <body>
 {% if g.admin %}
 <header>
-  <div class="brand">ResQLife Admin</div>
+  <div class="brand"><img src="{{ url_for('admin.static', filename='logo.png') }}" alt="">ResQLife Admin</div>
   <nav>
     {% set here = request.endpoint %}
     <a href="{{ url_for('admin.dashboard') }}" class="{{ 'on' if here == 'admin.dashboard' }}">Overview</a>
