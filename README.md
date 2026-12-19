@@ -62,8 +62,11 @@ then run `flutter doctor --android-licenses`.
 ### 5. Later (not needed to start)
 - **Full medicine catalogue:** download the "A-Z Medicine Dataset of India" CSV from Kaggle (free account), then
   `backend\.venv\Scripts\python -m scripts.import_medicines path\to\A_Z_medicines_dataset_of_India.csv`
-- **Deploy the backend** on Render (free): build `pip install -r requirements.txt`, start `gunicorn run:app`,
-  same variables as `.env`, plus `SESSION_COOKIE_SECURE=true`. Put the Render URL in `mobile/env.json` as `BACKEND_URL`.
+- **Deploy the backend** on Render (free) with the blueprint in `render.yaml`: Render dashboard → **New → Blueprint** →
+  pick this repository → fill in the Supabase, Gemini and Groq values from `backend/.env`. Every push to `main`
+  redeploys. Copy `mobile/env.json` to `mobile/env.prod.json` (not committed), set `BACKEND_URL` to the Render URL,
+  and build with `--dart-define-from-file=env.prod.json`. The free plan sleeps after 15 minutes without requests,
+  so the first request after that takes about a minute.
 - **Caretaker call escalation:** a free cron-job.org job every 30 minutes: `POST https://<render-url>/tasks/escalate-calls`
   with header `X-Cron-Secret: <CRON_SECRET>`.
 - **Firebase** (free) for push messages to caretakers and donors: create a project, then put the service account JSON in

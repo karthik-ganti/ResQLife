@@ -1,0 +1,38 @@
+# Render blueprint for the ResQLife backend (free plan).
+# Render dashboard -> New -> Blueprint -> pick this repository. It asks for the values marked sync: false.
+services:
+  - type: web
+    name: resqlife-backend
+    runtime: python
+    plan: free
+    region: singapore          # closest free region to India
+    rootDir: backend
+    branch: main               # only main is deployed; work on other branches is not
+    autoDeploy: true           # every push to main redeploys
+    buildCommand: pip install -r requirements.txt
+    # Long timeout: report reading and meal plans wait on Gemini
+    startCommand: gunicorn run:app --workers 2 --timeout 120 --bind 0.0.0.0:$PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.1-flash-lite
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: CRON_SECRET
+        generateValue: true
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: SESSION_COOKIE_SECURE
+        value: "true"

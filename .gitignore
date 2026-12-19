@@ -1,6 +1,7 @@
 # Secrets
 backend/.env
 mobile/env.json
+mobile/env.*.json
 
 # Python
 backend/.venv/
