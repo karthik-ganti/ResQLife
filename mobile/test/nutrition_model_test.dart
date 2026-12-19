@@ -14,6 +14,7 @@ void main() {
         'garbage',
       ],
       'tips': ['Walk daily'],
+      'allergies_checked': ['peanut', 'tree_nut'],
     },
     'source': 'ai',
     'provider': 'gemini',
@@ -34,6 +35,7 @@ void main() {
     expect(plan.byAi, isTrue);
     expect(plan.cautions.single.medicine, 'Glycomet');
     expect(plan.validUntil, DateTime(2026, 12, 27));
+    expect(plan.allergiesChecked, ['peanut', 'tree nut']);
   });
 
   test('opens on today when the plan covers it', () {

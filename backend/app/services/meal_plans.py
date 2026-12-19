@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 from datetime import date, timedelta
 
+from .allergies import allergen_words, found_allergens, meal_text
+
 SLOTS = ("breakfast", "lunch", "snack", "dinner")
 DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 SLOT_SHARE = {"breakfast": 0.25, "lunch": 0.35, "snack": 0.10, "dinner": 0.30}
@@ -79,43 +81,86 @@ def _suitable(meal, diet: str, conditions: set[str]) -> bool:
     return True
 
 
-def rule_based_plan(targets: dict, diet: str | None, conditions: list[str], start: date | None = None) -> dict:
+def _rule_day(targets: dict, diet: str, conds: set[str], words: dict, d: int, day: date) -> dict:
+    """Day number [d] of the built-in plan, without any meal that contains an allergen."""
+    meals = {}
+    for slot in SLOTS:
+        safe = [m for m in MEALS[slot] if not found_allergens(m[0], words)]
+        options = [m for m in safe if _suitable(m, diet, conds)] or safe
+        want = targets["calories_kcal"] * SLOT_SHARE[slot]
+        if not options:  # every dish in the library has an allergen: never fall back to one
+            avoid = ", ".join(sorted(words))
+            meals[slot] = {"items": f"A home-cooked {slot} without {avoid} (ask your dietitian)", "kcal": round(want)}
+            continue
+        name, kcal, _, _ = options[d % len(options)]
+        portion = max(0.75, min(1.5, round(want / kcal * 4) / 4))  # quarter steps
+        label = name if portion == 1 else f"{name} ({portion:g}× portion)"
+        meals[slot] = {"items": label, "kcal": round(kcal * portion)}
+    return {"day": DAY_NAMES[day.weekday()], "date": day.isoformat(), "meals": meals,
+            "total_kcal": sum(m["kcal"] for m in meals.values())}
+
+
+def rule_based_plan(targets: dict, diet: str | None, conditions: list[str], start: date | None = None,
+                    allergies: list[str] | None = None) -> dict:
     """A varied 7-day plan from the library, with portions scaled toward the calorie target."""
     conds = set(conditions or [])
     diet = diet or "veg"
     start = start or date.today()
-    days = []
-    for d in range(7):
-        meals = {}
-        for slot in SLOTS:
-            options = [m for m in MEALS[slot] if _suitable(m, diet, conds)] or MEALS[slot][:1]
-            name, kcal, _, _ = options[d % len(options)]
-            want = targets["calories_kcal"] * SLOT_SHARE[slot]
-            portion = max(0.75, min(1.5, round(want / kcal * 4) / 4))  # quarter steps
-            label = name if portion == 1 else f"{name} ({portion:g}× portion)"
-            meals[slot] = {"items": label, "kcal": round(kcal * portion)}
-        day = start + timedelta(days=d)
-        days.append({"day": DAY_NAMES[day.weekday()], "date": day.isoformat(), "meals": meals,
-                     "total_kcal": sum(m["kcal"] for m in meals.values())})
+    words = allergen_words(allergies)
+    days = [_rule_day(targets, diet, conds, words, d, start + timedelta(days=d)) for d in range(7)]
     tips = ["Drink water through the day.", "Fill half the plate with vegetables.",
             "Prefer home-cooked food with less oil."]
     if "diabetes" in conds:
         tips.append("Eat at fixed times; avoid sweets, sweet drinks and white-rice-heavy meals.")
     if conds & {"hypertension", "heart_disease", "kidney_disease"}:
         tips.append("Avoid pickles, papad, chips and extra salt at the table.")
-    return {"days": days, "tips": tips}
+    if words:
+        tips.append(f"Always check packaged foods for {', '.join(sorted(words))}.")
+    return {"days": days, "tips": tips, "allergies_checked": sorted(words)}
+
+
+def apply_allergy_check(plan: dict, targets: dict, profile: dict, start: date | None = None) -> tuple[dict, int]:
+    """Replaces every AI day that has a meal with one of the user's allergens by a safe built-in day.
+
+    Returns (plan, number of days replaced). More than 3 unsafe days: the whole built-in plan."""
+    allergies = profile.get("allergies") or []
+    words = allergen_words(allergies)
+    plan = {**plan, "allergies_checked": sorted(words)}
+    if not words:
+        return plan, 0
+    start = start or date.today()
+    conds = set(profile.get("conditions") or [])
+    diet = profile.get("diet_type") or "veg"
+    days, replaced, found = [], 0, set()
+    for i, day in enumerate(plan["days"]):
+        hits = {a for m in day["meals"].values() for a in found_allergens(meal_text(m), words)}
+        if hits:
+            found |= hits
+            replaced += 1
+            days.append(_rule_day(targets, diet, conds, words, i, date.fromisoformat(day["date"])))
+        else:
+            days.append(day)
+    if replaced > 3:
+        return rule_based_plan(targets, diet, list(conds), start, allergies), replaced
+    if replaced:
+        note = f"{replaced} day(s) were replaced because a meal contained {', '.join(sorted(found))}."
+        plan = {**plan, "days": days, "tips": [note, *plan.get("tips", [])][:6]}
+    return plan, replaced
 
 
 PLAN_SYSTEM = """You are a careful Indian dietitian assistant inside a health app.
 Create a 7-day meal plan as JSON only:
-{"days": [{"day": "Monday", "meals": {"breakfast": {"items": "...", "kcal": 300},
-  "lunch": {...}, "snack": {...}, "dinner": {...}}}], "tips": ["...", "..."]}
+{"days": [{"day": "Monday", "meals": {"breakfast": {"items": "...", "kcal": 300,
+  "contains": ["rice", "urad dal", "coconut"]}, "lunch": {...}, "snack": {...}, "dinner": {...}}}],
+ "tips": ["...", "..."]}
 Rules:
 - Use everyday Indian home foods suited to the stated region, with portions (e.g. "2 rotis").
 - Stay within the given daily targets: each day's kcal within 10% of the calorie target, and respect
   the sodium, sugar and protein limits.
 - Follow the diet type strictly (vegetarian means no egg, meat or fish).
-- Never include anything listed in allergies.
+- Never include anything listed in allergies, not even as a side, chutney, garnish or cooking fat.
+- "contains" lists every main ingredient of the meal in plain English words (e.g. "peanut",
+  "milk", "wheat", "egg"), even when the meal is written in Telugu or Hindi.
 - Respect the food-medicine cautions given.
 - Do not mention medicines doses or suggest changing medicines. At most 5 short tips."""
 
@@ -157,8 +202,10 @@ def clean_plan(raw, calorie_target: int | None = None, start: date | None = None
             m = d["meals"].get(slot)
             if isinstance(m, dict) and isinstance(m.get("items"), str) and m["items"].strip():
                 kcal = m.get("kcal")
+                contains = [str(c).strip()[:40] for c in m.get("contains") or [] if isinstance(c, str) and c.strip()]
                 meals[slot] = {"items": m["items"].strip()[:200],
-                               "kcal": int(kcal) if isinstance(kcal, (int, float)) and 0 < kcal < 2500 else None}
+                               "kcal": int(kcal) if isinstance(kcal, (int, float)) and 0 < kcal < 2500 else None,
+                               "contains": contains[:15]}
         if len(meals) >= 3:
             day = start + timedelta(days=len(days))  # real dates, whatever the AI called the days
             days.append({"day": DAY_NAMES[day.weekday()], "date": day.isoformat(), "meals": meals,

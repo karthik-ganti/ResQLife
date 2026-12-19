@@ -154,7 +154,7 @@ def test_plan_route_no_ai_without_consent(monkeypatch):
 def test_plan_route_reuses_cached_plan(monkeypatch):
     monkeypatch.setattr("app.routes.ask_llm", lambda *a, **k: pytest.fail("AI must not be called"))
     t = targets_for()
-    cached = {"targets": t, "plan": {"days": [], "tips": []}, "source": "ai",
+    cached = {"targets": t, "plan": {"days": [], "tips": [], "allergies_checked": ["peanut"]}, "source": "ai",
               "valid_until": "2999-01-01"}
     store = FakeNutritionStore(cached=cached)
     body = client_for(store).post("/api/nutrition/plan", headers=AUTH).get_json()
@@ -178,3 +178,100 @@ def test_plan_route_needs_complete_profile():
 
 def test_plan_route_requires_login():
     assert client_for(FakeNutritionStore()).post("/api/nutrition/plan").status_code == 401
+
+
+# --- allergies -------------------------------------------------------------------
+
+from app.services.allergies import allergen_words, checked_labels, found_allergens  # noqa: E402
+from app.services.meal_plans import apply_allergy_check  # noqa: E402
+
+
+def test_allergen_names_in_four_forms():
+    w = allergen_words(["Peanuts", "milk", "egg", "Mustard"])
+    assert set(w) == {"peanut", "milk", "egg", "mustard"}
+    assert found_allergens("Poha with groundnuts", w) == ["peanut"]
+    assert found_allergens("2 పెసర దోశ మరియు పల్లీ చట్నీ", w) == ["peanut"]
+    assert found_allergens("मूंगफली चाट", w) == ["peanut"]
+    assert found_allergens("Idli with sambar and a glass of buttermilk", w) == ["milk"]
+    assert found_allergens("Brinjal (eggplant) curry", w) == []  # "egg" is a whole word only
+    assert found_allergens("Mustard greens saag", w) == ["mustard"]  # unknown allergy: the word itself
+    assert allergen_words(["", "  "]) == {}
+    assert checked_labels(["Peanut", "groundnut"]) == ["peanut"]
+
+
+def test_built_in_plan_avoids_allergens():
+    t = targets_for()
+    plan = rule_based_plan(t, "veg", [], date(2026, 12, 21), ["peanut", "milk", "gluten"])
+    words = allergen_words(["peanut", "milk", "gluten"])
+    for d in plan["days"]:
+        for m in d["meals"].values():
+            assert not found_allergens(m["items"], words), m["items"]
+    assert plan["allergies_checked"] == ["gluten", "milk", "peanut"]
+    assert any("packaged" in tip for tip in plan["tips"])
+
+
+def test_built_in_plan_never_falls_back_to_an_allergen():
+    # Allergic to rice too: some slots have no safe dish left, so a placeholder is used.
+    plan = rule_based_plan(targets_for(), "veg", [], date(2026, 12, 21),
+                           ["rice", "milk", "gluten", "peanut", "oats", "chana", "dosa", "idli"])
+    words = allergen_words(["rice", "milk", "gluten", "peanut", "oats", "chana", "dosa", "idli"])
+    for d in plan["days"]:
+        for m in d["meals"].values():
+            assert not found_allergens(m["items"], words) or "without" in m["items"], m["items"]
+
+
+def _ai_plan_with(meal_items_by_day):
+    days = []
+    for i, items in enumerate(meal_items_by_day):
+        meals = {s: {"items": items if s == "lunch" else "Ragi dosa", "kcal": 400,
+                     "contains": ["peanut"] if "peanut" in items else ["ragi"]}
+                 for s in ("breakfast", "lunch", "snack", "dinner")}
+        days.append({"day": "x", "date": f"2026-12-{21 + i}", "meals": meals, "total_kcal": 1600})
+    return {"days": days, "tips": ["Walk daily"]}
+
+
+def test_unsafe_ai_days_are_replaced():
+    profile = {**PROFILE, "allergies": ["peanut"]}
+    raw = _ai_plan_with(["Rice and dal"] * 5 + ["Veg pulao with peanut chutney", "Rice and dal"])
+    plan, replaced = apply_allergy_check(raw, targets_for(), profile, date(2026, 12, 21))
+    assert replaced == 1
+    assert "peanut" not in str(plan["days"][5]["meals"]).lower()
+    assert plan["days"][5]["date"] == "2026-12-26"
+    assert plan["tips"][0].startswith("1 day(s) were replaced")
+    assert plan["days"][0]["meals"]["lunch"]["items"] == "Rice and dal"  # safe days kept
+
+
+def test_allergen_found_through_english_contains_list():
+    profile = {**PROFILE, "allergies": ["peanut"]}
+    raw = _ai_plan_with(["Rice and dal"] * 7)
+    raw["days"][2]["meals"]["snack"] = {"items": "ఉడికించిన గింజలు", "kcal": 150, "contains": ["Peanut"]}
+    plan, replaced = apply_allergy_check(raw, targets_for(), profile, date(2026, 12, 21))
+    assert replaced == 1
+
+
+def test_many_unsafe_days_use_built_in_plan(monkeypatch):
+    profile = {**PROFILE, "allergies": ["peanut"]}
+    raw = _ai_plan_with(["Peanut rice"] * 7)
+    plan, replaced = apply_allergy_check(raw, targets_for(), profile, date(2026, 12, 21))
+    assert replaced == 7 and "peanut" not in str(plan["days"]).lower()
+
+
+def test_plan_route_replaces_unsafe_ai_meals(monkeypatch):
+    per_meal = targets_for()["calories_kcal"] // 4
+    reply = ai_plan(per_meal)
+    reply["days"][1]["meals"]["breakfast"] = {"items": "Poha with peanuts", "kcal": per_meal}
+    monkeypatch.setattr("app.routes.ask_llm", lambda *a, **k: llm.LLMResult(json.dumps(reply), "gemini"))
+    store = FakeNutritionStore()  # PROFILE is allergic to peanut
+    body = client_for(store).post("/api/nutrition/plan", headers=AUTH).get_json()
+    assert body["source"] == "ai"
+    assert "peanut" not in json.dumps(body["plan"]["days"]).lower()
+    assert body["plan"]["allergies_checked"] == ["peanut"]
+
+
+def test_cached_plan_rebuilt_when_allergies_change(monkeypatch):
+    monkeypatch.setattr("app.routes.ask_llm", lambda *a, **k: llm.LLMResult(json.dumps(ai_plan(400)), "groq"))
+    cached = {"targets": targets_for(), "plan": {"days": [], "tips": [], "allergies_checked": []},
+              "source": "ai", "valid_until": "2999-01-01"}
+    store = FakeNutritionStore(cached=cached)  # profile now lists peanut
+    client_for(store).post("/api/nutrition/plan", headers=AUTH)
+    assert store.saved is not None

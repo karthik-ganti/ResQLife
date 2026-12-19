@@ -11,7 +11,8 @@ from .auth import require_user
 from .llm import LLMUnavailable, ask_llm
 from .services.interactions import interactions_for
 from .services.medicine_id import ID_PROMPT, ID_SYSTEM, candidates_from_read, clean_read
-from .services.meal_plans import PLAN_SYSTEM, build_plan_prompt, clean_plan, rule_based_plan
+from .services.allergies import checked_labels
+from .services.meal_plans import PLAN_SYSTEM, apply_allergy_check, build_plan_prompt, clean_plan, rule_based_plan
 from .services.nutrition import NutritionInput, compute_targets
 from .services.reports import SYSTEM_PROMPT, build_prompt, clean_extraction
 from .push import send_push
@@ -123,7 +124,8 @@ def nutrition_plan():
     cached = store.latest_plan(uid)
     if (cached and not body.get("refresh")
             and date.fromisoformat(str(cached["valid_until"])) >= today
-            and all(cached["targets"].get(k) == targets[k] for k in PLAN_TARGET_KEYS)):
+            and all(cached["targets"].get(k) == targets[k] for k in PLAN_TARGET_KEYS)
+            and (cached["plan"] or {}).get("allergies_checked", []) == checked_labels(profile.get("allergies"))):
         return jsonify(targets=targets, plan=cached["plan"], source=cached["source"],
                        cautions=cautions, valid_until=str(cached["valid_until"]))
 
@@ -135,13 +137,18 @@ def nutrition_plan():
                                   profile.get("preferred_language") or "en"),
                 system=PLAN_SYSTEM, json_output=True, temperature=0.6,
             )
-            plan, source, provider = clean_plan(reply.json(), targets["calories_kcal"], today), "ai", reply.provider
+            plan, replaced = apply_allergy_check(clean_plan(reply.json(), targets["calories_kcal"], today),
+                                                 targets, profile, today)
+            source, provider = ("rules", None) if replaced > 3 else ("ai", reply.provider)
+            if replaced:
+                log.info("Meal plan: %d day(s) replaced for allergies", replaced)
         except LLMUnavailable:
             log.warning("AI unavailable for meal plan; using built-in plan")
         except (ValueError, json.JSONDecodeError) as exc:
             log.warning("Unusable AI meal plan (%s); using built-in plan", exc)
     if plan is None:
-        plan = rule_based_plan(targets, profile.get("diet_type"), profile.get("conditions") or [], today)
+        plan = rule_based_plan(targets, profile.get("diet_type"), profile.get("conditions") or [], today,
+                               profile.get("allergies") or [])
 
     valid_until = (today + timedelta(days=6)).isoformat()
     store.save_plan(uid, targets, plan, source, valid_until)

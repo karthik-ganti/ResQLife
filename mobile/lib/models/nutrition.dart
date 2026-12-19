@@ -75,6 +75,7 @@ class MealPlan {
     this.provider,
     this.cautions = const [],
     this.validUntil,
+    this.allergiesChecked = const [],
   });
 
   final NutritionTargets targets;
@@ -84,6 +85,9 @@ class MealPlan {
   final String? provider;
   final List<Caution> cautions;
   final DateTime? validUntil;
+
+  /// Allergies the server checked every meal against (labels like "peanut", "milk").
+  final List<String> allergiesChecked;
 
   bool get byAi => source == 'ai';
 
@@ -104,6 +108,7 @@ class MealPlan {
           if (c is Map) Caution('${c['medicine']}', '${c['advice']}'),
       ],
       validUntil: DateTime.tryParse('${m['valid_until'] ?? ''}'),
+      allergiesChecked: [for (final a in (plan['allergies_checked'] as List? ?? const [])) '$a'.replaceAll('_', ' ')],
     );
   }
 

@@ -112,6 +112,18 @@ class _NutritionScreenState extends State<NutritionScreen> {
                 if (plan != null) ...[
                   _TargetsCard(targets: plan.targets),
                   if (plan.cautions.isNotEmpty) _CautionsCard(cautions: plan.cautions),
+                  if (plan.allergiesChecked.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(children: [
+                        Icon(Icons.verified_user, size: 18, color: Colors.green.shade700),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text('Every meal checked for: ${plan.allergiesChecked.join(', ')}',
+                              style: Theme.of(context).textTheme.bodySmall),
+                        ),
+                      ]),
+                    ),
                   const SizedBox(height: 8),
                   _planHeader(plan),
                   _dayPicker(plan),
