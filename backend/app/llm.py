@@ -20,6 +20,9 @@ from dataclasses import dataclass
 
 log = logging.getLogger(__name__)
 
+# Fast and accurate on lab reports in our tests (Dec 2026); the free key lists the models it can use.
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
 
 class LLMUnavailable(RuntimeError):
     """Every configured provider failed or none is configured."""
@@ -60,6 +63,7 @@ def _settings(name: str) -> str:
 
 
 def _gemini(req: LLMRequest) -> str:
+    """Tries GEMINI_MODEL, then GEMINI_FALLBACK_MODEL (a busy model returns 503 for a while)."""
     key = _settings("GEMINI_API_KEY")
     if not key:
         raise LLMUnavailable("GEMINI_API_KEY not set")
@@ -76,12 +80,19 @@ def _gemini(req: LLMRequest) -> str:
         temperature=req.temperature,
         response_mime_type="application/json" if req.json_output else None,
     )
-    response = client.models.generate_content(
-        model=_settings("GEMINI_MODEL") or "gemini-flash-latest", contents=contents, config=config
-    )
-    if not response.text:
-        raise LLMUnavailable("Gemini returned an empty reply")
-    return response.text
+    models = [m for m in (_settings("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL, _settings("GEMINI_FALLBACK_MODEL")) if m]
+    errors = []
+    for model in dict.fromkeys(models):  # keeps order, drops a repeat
+        try:
+            response = client.models.generate_content(model=model, contents=contents, config=config)
+        except Exception as exc:
+            log.warning("Gemini model %s failed: %s", model, exc)
+            errors.append(f"{model}: {exc}")
+            continue
+        if response.text:
+            return response.text
+        errors.append(f"{model}: empty reply")
+    raise LLMUnavailable("; ".join(errors))
 
 
 def _groq(req: LLMRequest) -> str:
