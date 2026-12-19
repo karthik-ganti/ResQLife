@@ -16,6 +16,7 @@ class CatalogMedicine {
     this.uses,
     this.sideEffects,
     this.score = 0,
+    this.matchedOn = 'name',
   });
 
   final int id;
@@ -26,8 +27,13 @@ class CatalogMedicine {
   final String? uses;
   final String? sideEffects;
 
-  /// Trigram similarity 0..1 between the read text and the product name.
+  /// 0..1: trigram similarity to the product name, or 0.85 x the match inside its ingredients.
   final double score;
+
+  /// 'name' (brand name matched) or 'ingredient' (only the ingredients matched: same drug, maybe another brand).
+  final String matchedOn;
+
+  bool get byIngredient => matchedOn == 'ingredient';
 
   factory CatalogMedicine.fromMap(Map<String, dynamic> m) => CatalogMedicine(
         id: (m['id'] as num).toInt(),
@@ -38,6 +44,7 @@ class CatalogMedicine {
         uses: m['uses'] as String?,
         sideEffects: m['side_effects'] as String?,
         score: (m['score'] as num?)?.toDouble() ?? 0,
+        matchedOn: (m['matched_on'] as String?) ?? 'name',
       );
 
   /// "tablet", "capsule"... from the product name, for the medicine form.

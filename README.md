@@ -23,7 +23,7 @@ Everything runs on free tiers: Supabase, Firebase Cloud Messaging, Render, Gemin
 
 ### 1. Supabase (database, login, file storage)
 1. Create a free project at https://supabase.com (region: Mumbai).
-2. **SQL Editor → New query** → paste all of `supabase/migrations/0001_init.sql` → **Run**.
+2. **SQL Editor → New query** → paste all of `supabase/migrations/0001_init.sql` → **Run**. Then do the same for each later file in `supabase/migrations/` in number order (`0002_…`, …).
 3. **Authentication → Sign In / Providers → Email**: for development, turn **off** "Confirm email" so sign-up logs straight in.
 4. **Project Settings → API Keys**: copy the project URL, the **publishable** key (for the app) and the **secret** key (for the backend only).
 5. Optional, to try medicine identification right away: run `supabase/seed_medicines.sql` the same way.
@@ -72,7 +72,7 @@ then run `flutter doctor --android-licenses`.
 
 ## Setup checklist (first run, about 1 hour)
 
-- [ ] Supabase: create the project (Mumbai), run `0001_init.sql`, then `seed_medicines.sql`
+- [ ] Supabase: create the project (Mumbai), run the files in `supabase/migrations/` in order, then `seed_medicines.sql`
 - [ ] Supabase: Authentication → Email → turn off "Confirm email"
 - [ ] Copy URL + publishable key → `mobile/env.json`; URL + secret key → `backend/.env`
 - [ ] Gemini key and Groq key → `backend/.env`; also fill `CRON_SECRET` and `FLASK_SECRET_KEY` (any long random strings)

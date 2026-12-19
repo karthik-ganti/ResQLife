@@ -42,7 +42,8 @@ class _IdentifyScreenState extends State<IdentifyScreen> {
 
   CatalogRepository get _catalog => widget.state.catalog!;
   bool get _aiAllowed => widget.state.profile?.aiConsent == true;
-  bool get _unsure => _matches.isEmpty || _matches.first.score < _goodMatch;
+  // An ingredient-only match is the right drug but maybe not the right brand, so it counts as unsure.
+  bool get _unsure => _matches.isEmpty || _matches.first.score < _goodMatch || _matches.first.byIngredient;
 
   @override
   void dispose() {
@@ -197,8 +198,8 @@ class _IdentifyScreenState extends State<IdentifyScreen> {
             textInputAction: TextInputAction.search,
             decoration: const InputDecoration(
               prefixIcon: Icon(Icons.search),
-              labelText: 'Or type the name on the pack',
-              hintText: 'e.g. Dolo 650',
+              labelText: 'Or type the name or ingredient',
+              hintText: 'e.g. Dolo 650 or Paracetamol',
             ),
           ),
           const SizedBox(height: 12),
@@ -343,7 +344,15 @@ class _MatchCard extends StatelessWidget {
       child: ExpansionTile(
         leading: const Icon(Icons.medication),
         title: Text(product.name),
-        subtitle: Text(product.composition ?? product.manufacturer ?? ''),
+        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(product.composition ?? product.manufacturer ?? ''),
+          if (product.byIngredient)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('Same ingredients — check the brand name on your pack',
+                  style: t.bodySmall?.copyWith(color: Colors.orange.shade900)),
+            ),
+        ]),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [

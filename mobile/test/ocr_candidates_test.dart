@@ -40,4 +40,13 @@ void main() {
     expect(AiRead({'expiry': '2028-02'}).expiry, DateTime(2028, 2, 29));
     expect(AiRead({'expiry': 'soon'}).expiry, isNull);
   });
+
+  test('ingredient-only matches are flagged', () {
+    final brand = CatalogMedicine.fromMap({'id': 1, 'name': 'Dolo 650 Tablet', 'score': 0.6, 'matched_on': 'name'});
+    final generic = CatalogMedicine.fromMap({'id': 2, 'name': 'Calpol 650', 'score': 0.7, 'matched_on': 'ingredient'});
+    final old = CatalogMedicine.fromMap({'id': 3, 'name': 'X', 'score': 0.5});
+    expect(brand.byIngredient, isFalse);
+    expect(generic.byIngredient, isTrue);
+    expect(old.byIngredient, isFalse); // before migration 0002 the column is missing
+  });
 }

@@ -29,4 +29,7 @@ class Config:
     # True on Render (HTTPS), so the admin cookie is never sent over plain HTTP.
     SESSION_COOKIE_SECURE = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
 
+    # Web origins allowed to call /api/* besides localhost (comma-separated), e.g. a hosted web build.
+    ALLOWED_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+
     MAX_CONTENT_LENGTH = 10 * 1024 * 1024  # 10 MB uploads (report PDFs, photos)

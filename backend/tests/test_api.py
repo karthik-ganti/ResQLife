@@ -60,3 +60,13 @@ def test_llm_reports_when_all_providers_fail(monkeypatch):
 
 def test_llm_json_tolerates_code_fence():
     assert llm.LLMResult('```json\n{"a": 1}\n```', "gemini").json() == {"a": 1}
+
+
+def test_cors_for_local_web_build_only():
+    from app import create_app
+    client = create_app({"TESTING": True}).test_client()
+    pre = client.options("/api/nutrition/targets", headers={"Origin": "http://localhost:53172"})
+    assert pre.status_code == 204
+    assert pre.headers["Access-Control-Allow-Origin"] == "http://localhost:53172"
+    other = client.options("/api/nutrition/targets", headers={"Origin": "https://evil.example"})
+    assert "Access-Control-Allow-Origin" not in other.headers
